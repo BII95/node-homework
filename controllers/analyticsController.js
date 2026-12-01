@@ -108,4 +108,60 @@ async function getUsersWithStats(req,res) {
     res.status(200).json({users,pagination
     });
 }
-module.exports= getUserAnalytics,getUsersWithStats
+
+async function searchTasks(req, res, next) {
+  const searchQuery = req.query.q;
+
+  if (!searchQuery || searchQuery.trim().length < 2) {
+    return res.status(400).json({
+      error: "Search query must be at least 2 characters long",
+    });
+  }
+
+  const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return res.status(400).json({
+      error: "limit must be an integer between 1 and 100",
+    });
+  }
+
+  const searchPattern = `%${searchQuery}%`;
+  const exactMatch = searchQuery;
+  const startsWith = `${searchQuery}%`;
+
+  try {
+    const searchResults = await prisma.$queryRaw`
+      SELECT 
+        t.id,
+        t.title,
+        t.is_completed as "isCompleted",
+        t.priority,
+        t.created_at as "createdAt",
+        t.user_id as "userId",
+        u.name as "user_name"
+      FROM tasks t
+      JOIN users u ON t.user_id = u.id
+      WHERE t.title ILIKE ${searchPattern} 
+         OR u.name ILIKE ${searchPattern}
+      ORDER BY 
+        CASE 
+          WHEN t.title ILIKE ${exactMatch} THEN 1
+          WHEN t.title ILIKE ${startsWith} THEN 2
+          WHEN t.title ILIKE ${searchPattern} THEN 3
+          ELSE 4
+        END,
+        t.created_at DESC
+      LIMIT ${limit}
+    `;
+
+    return res.status(200).json({
+      results: searchResults,
+      query: searchQuery,
+      count: searchResults.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports= {getUserAnalytics,getUsersWithStats,searchTasks}
