@@ -74,6 +74,7 @@ return res.status(201).json({
   transactionStatus: "success",
 });
   } catch (err) {
+    console.error("register error:",err);
     if (err.code === "P2002") {
       return res.status(400).json({ error: "Email already registered" });
     }

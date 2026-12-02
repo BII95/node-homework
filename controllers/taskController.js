@@ -129,11 +129,12 @@ async function index(req, res) {
 async function show(req, res) {
   const taskId = parseInt(req.params?.id);
   if (isNaN(taskId)) {
+    console.log("update called", req.params, req.body);
     return res.status(400).json({ message: "id not valid" });
   }
 
   const task= await prisma.task.findUnique({where:{id:taskId,userId:global.user_id},
-  select:{title:true,isCompleted:true,id:true},})
+  select:{title:true,isCompleted:true,id:true,priority:true,createdAt:true,User:{select:{name:true, email:true}}},})
   if (!task){
     return res.status(404).json({message:"no matching task exists"})
   }
@@ -165,7 +166,7 @@ async function update(req, res,next) {
         id:taskId,
         userId: global.user_id,
       },
-      select: { title: true, isCompleted: true, id: true },
+      select: { title: true, isCompleted: true, id: true ,priority:true},
     });        
     return res.status(200).json(task);
 
