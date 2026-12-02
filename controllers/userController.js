@@ -68,14 +68,11 @@ async function register(req, res, next) {
     });
 
     global.user_id = result.user.id;
-
-    res.status(201);
-    res.json({
-      user: result.user,
-      welcomeTasks: result.welcomeTasks,
-      transactionStatus: "success",
-    });
-    return;
+return res.status(201).json({
+  user: result.user,
+  welcomeTasks: result.welcomeTasks,
+  transactionStatus: "success",
+});
   } catch (err) {
     if (err.code === "P2002") {
       return res.status(400).json({ error: "Email already registered" });
