@@ -84,9 +84,7 @@ async function index(req, res) {
 
 
   const tasks = await prisma.task.findMany({
-    where: {
-      userId: global.user_id, // only the tasks for this user!
-    },
+    where: whereClause,
     select: {
       id: true,
       title: true,
@@ -105,7 +103,7 @@ async function index(req, res) {
     orderBy: { createdAt: "desc" },
   });
   const totalTasks = await prisma.task.count({
-    where: { userId: global.user_id },
+    where: whereClause,
   });
   const pagination = {
     page: page,
