@@ -1,13 +1,30 @@
 const { userSchema } = require("../validation/userSchema");
+const { randomUUID } = require("crypto");
+const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-// const util = require("util");
-// const scrypt = util.promisify(crypto.scrypt);
 const prisma = require("../db/prisma");
+
+const cookieFlags = (req) => {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production", // only when HTTPS is available
+    sameSite: "Strict",
+  };
+};
+
+const setJwtCookie = (req, res, user) => {
+  // Sign JWT
+  const payload = { id: user.id, csrfToken: randomUUID() };
+  const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" }); // 1 hour expiration
+  // Set cookie.  Note that the cookie flags have to be different in production and in test.
+  res.cookie("jwt", token, { ...cookieFlags(req), maxAge: 3600000 }); // 1 hour expiration
+  return payload.csrfToken; // this is needed in the body returned by logon() or register()
+};
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-  return`${salt}:${hash}`;
+  return `${salt}:${hash}`;
 }
 
 function comparePassword(inputPassword, storedHash) {
@@ -15,9 +32,9 @@ function comparePassword(inputPassword, storedHash) {
   const hashToCheck = crypto
     .scryptSync(inputPassword, savedSalt, 64)
     .toString("hex");
-   return crypto.timingSafeEqual(
+  return crypto.timingSafeEqual(
     Buffer.from(hashToCheck, "hex"),
-    Buffer.from(savedHash, "hex")
+    Buffer.from(savedHash, "hex"),
   );
 }
 
@@ -38,6 +55,7 @@ async function register(req, res, next) {
         data: { email, name, hashedPassword },
         select: { id: true, email: true, name: true },
       });
+      const csrfToken=setJwtCookie(req,res,newUser)
 
       const welcomeTaskData = [
         {
@@ -64,17 +82,18 @@ async function register(req, res, next) {
         },
       });
 
-      return { user: newUser, welcomeTasks };
+      return { user: newUser, welcomeTasks,csrfToken };
     });
 
-    global.user_id = result.user.id;
-return res.status(201).json({
-  user: result.user,
-  welcomeTasks: result.welcomeTasks,
-  transactionStatus: "success",
-});
+    // global.user_id = result.user.id;
+    return res.status(201).json({
+      user: result.user,
+      welcomeTasks: result.welcomeTasks,
+      transactionStatus: "success",
+      csrfToken:result.csrfToken,
+    });
   } catch (err) {
-    console.error("register error:",err);
+    console.error("register error:", err);
     if (err.code === "P2002") {
       return res.status(400).json({ error: "Email already registered" });
     }
@@ -82,28 +101,28 @@ return res.status(201).json({
   }
 }
 async function logon(req, res) {
-    if (!req.body) req.body = {};
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(401).json({ message: "invalid credentials" });
-    }
-    const emailToLower=email.toLowerCase();
+  if (!req.body) req.body = {};
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(401).json({ message: "invalid credentials" });
+  }
+  const emailToLower = email.toLowerCase();
 
-    const user = await prisma.user.findUnique({
-      where:{email:emailToLower}
-    });  
-    if (!user){
-      return res.status(401).json({message:"Invalid credentials"})
-    }
-    if (!(await comparePassword(password, user.hashedPassword))) {
-      return res.status(401).json({ message: "invalid credentials" });
-    }
-  
-  global.user_id = user.id;
+  const user = await prisma.user.findUnique({
+    where: { email: emailToLower },
+  });
+  if (!user) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+  if (!(await comparePassword(password, user.hashedPassword))) {
+    return res.status(401).json({ message: "invalid credentials" });
+  }
 
+const csrfToken=setJwtCookie(req,res,user)
   return res.status(200).json({
     name: user.name,
     email: user.email,
+    csrfToken:csrfToken,
   });
 }
 
@@ -112,4 +131,4 @@ function logoff(req, res) {
   return res.status(200).json({ message: "Logged off" });
 }
 
-module.exports = { logon, logoff, register }
+module.exports = { logon, logoff, register };
