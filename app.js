@@ -79,7 +79,7 @@ const notFound = require("./middleware/not-found")
 const errorHandler = require("./middleware/error-handler")
 
 app.use("/api",timeRouter);
-app.use("/api/users",authMiddleware,userRouter);
+app.use("/api/users",userRouter);
 app.use("/api/tasks",authMiddleware,taskRouter);
 app.use("/api/analytics", authMiddleware, analyticsRouter);
 app.use(notFound);
