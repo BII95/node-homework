@@ -127,7 +127,7 @@ const csrfToken=setJwtCookie(req,res,user)
 }
 
 function logoff(req, res) {
-  global.user_id = null;
+  res.clearCookie("jwt",cookieFlags(req))
   return res.status(200).json({ message: "Logged off" });
 }
 
