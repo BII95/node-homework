@@ -1,8 +1,13 @@
 const express = require("express");
 const app = express();
 const prisma = require("./db/prisma");
+const cookieParser = require("cookie-parser");
+app.use(cookieParser());
 
-
+app.set("trust proxy", 1);
+const helmet = require("helmet");
+const { xss } = require("express-xss-sanitizer");
+const rateLimiter = require("express-rate-limit");
 
 app.use(express.json());
 app.get("/health", async (req, res) => {
@@ -60,7 +65,7 @@ const timeRouter = require("./routes/timeRoutes");
 const userRouter = require("./routes/userRoutes");
 const taskRouter = require("./routes/taskRoutes");
 const analyticsRouter = require("./routes/analyticsRoutes");
-const authMiddleware = require("./middleware/auth");
+const authMiddleware = require("./middleware/jwtMiddleware");
 const notFound = require("./middleware/not-found")
 const errorHandler = require("./middleware/error-handler")
 
