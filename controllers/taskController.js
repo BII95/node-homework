@@ -12,7 +12,7 @@ const task = await prisma.task.create({
     title: value.title,
     isCompleted: value.isCompleted,
     priority:value.priority,
-    userId: global.user_id,
+    userId: req.user.id,
   },
   select: {
     title: true,
@@ -47,7 +47,7 @@ async function bulkCreate(req, res, next) {
       title: value.title,
       isCompleted: value.isCompleted || false,
       priority: value.priority || "medium",
-      userId: global.user_id,
+      userId: req.user.id,
     });
   }
 
@@ -73,7 +73,7 @@ async function index(req, res) {
   const page = parseInt(req.query.page) || 1;
   const limit = parseInt(req.query.limit) || 10;
   const skip = (page - 1) * limit;
-  const whereClause = { userId: global.user_id }; // only this user's tasks
+  const whereClause = { userId: req.user.id }; // only this user's tasks
   if (req.query.find) {
     whereClause.title = {
       contains: req.query.find,
@@ -131,7 +131,7 @@ async function show(req, res) {
     return res.status(400).json({ message: "id not valid" });
   }
 
-  const task= await prisma.task.findUnique({where:{id:taskId,userId:global.user_id},
+  const task= await prisma.task.findUnique({where:{id:taskId,userId:req.user.id},
   select:{title:true,isCompleted:true,id:true,priority:true,createdAt:true,User:{select:{name:true, email:true}}},})
   if (!task){
     return res.status(404).json({message:"no matching task exists"})
@@ -162,7 +162,7 @@ async function update(req, res,next) {
       data: value,
       where: {
         id:taskId,
-        userId: global.user_id,
+        userId: req.user.id,
       },
       select: { title: true, isCompleted: true, id: true ,priority:true},
     });        
@@ -185,7 +185,7 @@ async function deleteTask(req, res,next) {
 
   try{
     const task = await prisma.task.delete({
-      where:{id:taskId,userId:global.user_id},
+      where:{id:taskId,userId:req.user.id},
       select:{title:true,isCompleted:true,id:true},
     });
     return res.status(200).json(task);
