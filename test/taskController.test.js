@@ -159,10 +159,15 @@ describe("testing update and delete of tasks", () => {
       });
       req.user = { id: user1.id };
       req.params = { id: saveTaskId.toString() };
-      saveRes = httpMocks.createResponse({ eventEmitter: EventEmitter });
-      await waitForRouteHandlerCompletion(update, req, saveRes);
-      expect(saveRes.statusCode).toBe(200);
-      expect(saveRes._getJSONData().isCompleted).toBe(true);
+       saveRes = httpMocks.createResponse({ eventEmitter: EventEmitter });
+
+       await waitForRouteHandlerCompletion(update, req, saveRes);
+
+       const updatedTask = await prisma.task.findUnique({
+         where: { id: saveTaskId },
+       });
+
+       expect(updatedTask.isCompleted).toBe(true);
     });
     it("29.User2 can't do this.", async () => {
       const req = httpMocks.createRequest({

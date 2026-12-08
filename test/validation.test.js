@@ -46,15 +46,18 @@ describe("user object validation tests", () => {
     expect(error.details.find((d) => d.context.key == "name")).toBeDefined();
   });
 
-  it("6. name within character range", () => {
+  it("6. name is not below the minimum character limit", () => {
     const tooShort = userSchema.validate(
       { name: "Bo", email: "bob@sample.com", password: "Password123!" },
       { abortEarly: false },
     );
+
     expect(
       tooShort.error.details.find((d) => d.context.key == "name"),
     ).toBeDefined();
+  });
 
+  it("6b. name is not above the maximum character limit", () => {
     const tooLong = userSchema.validate(
       {
         name: "B".repeat(40),
@@ -63,6 +66,7 @@ describe("user object validation tests", () => {
       },
       { abortEarly: false },
     );
+
     expect(
       tooLong.error.details.find((d) => d.context.key == "name"),
     ).toBeDefined();

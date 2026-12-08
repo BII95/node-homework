@@ -39,7 +39,7 @@ describe("register a user ", () => {
        expect(saveRes.status).toBe(200);
      });
       it("50. verify you are logged in", async () => {
-        saveRes = await agent.post("/api/users/tasks");
+        saveRes = await agent.get("/api/tasks");
         expect(saveRes.status).not.toBe(401);
       });
        it("51. Verify you can log out", async () => {
