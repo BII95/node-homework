@@ -128,16 +128,13 @@ async function register(req, res, next) {
       csrfToken:result.csrfToken,
     });
   } catch (err) {
-  console.error("Registration error:", err);
-  if (err.code === "P2002") {
-    return res.status(400).json({ error: "Email already registered" });
+      console.error("register error:", err);
+      if (err.code === "P2002") {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+      return next(err);
+    }
   }
-  return res.status(500).json({
-    message: "Internal server error",
-    errorName: err.name,
-    errorCode: err.code || null,
-  });
-}}
 async function logon(req, res) {
   if (!req.body) req.body = {};
   const { email, password } = req.body;
