@@ -5,6 +5,14 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const prisma = require("../db/prisma");
 
+const { OAuth2Client } = require("google-auth-library");
+const { randomBytes } = require("crypto");
+
+const googleClient = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+);
+
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -38,6 +46,69 @@ function comparePassword(inputPassword, storedHash) {
     Buffer.from(savedHash, "hex"),
   );
 }
+
+async function googleLogon(req, res, next) {
+  try {
+    const { authorizationCode } = req.body;
+
+    if (!authorizationCode) {
+      return res.status(400).json({
+        message: "Authorization code is required.",
+      });
+    }
+
+    // Exchange authorization code for Google tokens
+    const { tokens } = await googleClient.getToken(authorizationCode);
+
+    // Verify Google's ID token
+    const ticket = await googleClient.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+
+    const { email, name, email_verified } = payload;
+
+    if (!email || !email_verified) {
+      return res.status(401).json({
+        message: "Google account email is not verified.",
+      });
+    }
+
+    // Check whether this user already exists
+    let user = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    // Create a new user if one doesn't exist
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email,
+          name,
+          hashedPassword: randomBytes(32).toString("hex"),
+        },
+      });
+    }
+
+    // Create your application's JWT session and CSRF token
+    const result = setJwtCookie(req, res, user);
+
+    return res.status(200).json({
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+      },
+      csrfToken: result.csrfToken,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
 
 async function register(req, res, next) {
     let isPerson = false;
@@ -167,4 +238,4 @@ function logoff(req, res) {
   return res.status(200).json({ message: "Logged off" });
 }
 
-module.exports = { logon, logoff, register }; 
+module.exports = { logon, logoff, register,googleLogon }; 
