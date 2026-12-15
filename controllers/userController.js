@@ -47,27 +47,25 @@ function comparePassword(inputPassword, storedHash) {
   );
 }
 
+
 async function googleLogon(req, res, next) {
   try {
-    const { authorizationCode } = req.body;
+    const { code } = req.body;
 
-    if (!authorizationCode) {
+    if (!code) {
       return res.status(400).json({
         message: "Authorization code is required.",
       });
     }
 
-    // Exchange authorization code for Google tokens
-    const { tokens } = await googleClient.getToken(authorizationCode);
+    const { tokens } = await googleClient.getToken(code);
 
-    // Verify Google's ID token
     const ticket = await googleClient.verifyIdToken({
       idToken: tokens.id_token,
       audience: process.env.GOOGLE_CLIENT_ID,
     });
 
     const payload = ticket.getPayload();
-
     const { email, name, email_verified } = payload;
 
     if (!email || !email_verified) {
@@ -76,37 +74,32 @@ async function googleLogon(req, res, next) {
       });
     }
 
-    // Check whether this user already exists
     let user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: email.toLowerCase() },
     });
 
-    // Create a new user if one doesn't exist
     if (!user) {
       user = await prisma.user.create({
         data: {
-          email,
+          email: email.toLowerCase(),
           name,
-          hashedPassword: randomBytes(32).toString("hex"),
+          hashedPassword: hashPassword(randomBytes(32).toString("hex")),
         },
       });
     }
 
-    // Create your application's JWT session and CSRF token
-    const result = setJwtCookie(req, res, user);
+    const csrfToken = setJwtCookie(req, res, user);
 
     return res.status(200).json({
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-      },
-      csrfToken: result.csrfToken,
+      name: user.name,
+      email: user.email,
+      csrfToken,
     });
   } catch (error) {
     next(error);
   }
 }
+
 
 
 
