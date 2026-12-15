@@ -167,4 +167,4 @@ function logoff(req, res) {
   return res.status(200).json({ message: "Logged off" });
 }
 
-module.exports = { logon, logoff, register };
+module.exports = { logon, logoff, register }; 
