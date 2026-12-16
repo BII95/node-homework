@@ -5,6 +5,15 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const prisma = require("../db/prisma");
 
+const { OAuth2Client } = require("google-auth-library");
+const { randomBytes } = require("crypto");
+
+const googleClient = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  "postmessage"
+);
+
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -38,6 +47,62 @@ function comparePassword(inputPassword, storedHash) {
     Buffer.from(savedHash, "hex"),
   );
 }
+
+
+async function googleLogon(req, res, next) {
+  try {
+    const { code } = req.body;
+
+    if (!code) {
+      return res.status(400).json({
+        message: "Authorization code is required.",
+      });
+    }
+
+    const { tokens } = await googleClient.getToken(code);
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    const { email, name, email_verified } = payload;
+
+    if (!email || !email_verified) {
+      return res.status(401).json({
+        message: "Google account email is not verified.",
+      });
+    }
+
+    let user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+    });
+
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          email: email.toLowerCase(),
+          name,
+          hashedPassword: hashPassword(randomBytes(32).toString("hex")),
+        },
+      });
+    }
+
+    const csrfToken = setJwtCookie(req, res, user);
+
+    return res.status(200).json({
+      name: user.name,
+      email: user.email,
+      csrfToken,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+
+
 
 async function register(req, res, next) {
     let isPerson = false;
@@ -167,4 +232,4 @@ function logoff(req, res) {
   return res.status(200).json({ message: "Logged off" });
 }
 
-module.exports = { logon, logoff, register };
+module.exports = { logon, logoff, register,googleLogon }; 
