@@ -1,1 +1,16 @@
-https://node-homework-99.onrender.com
+# Project Summary
+
+**Deployed Application:** https://node-homework-99.onrender.com
+
+## Additional Features Implemented
+
+In addition to the required task application functionality, I implemented the following backend features:
+
+### 1. Google OAuth Login
+Users can register or log in using their Google accounts. The backend verifies Google's authorization token, retrieves the user's account information, creates an account if one does not already exist, and establishes an authenticated session using a JWT stored in an HTTP-only cookie.
+
+**How to test:**
+- Use the frontend's "Log in with Google" button.
+- Select a Google account and complete authentication.
+- Verify that the user is logged in and can access protected application features.
+
